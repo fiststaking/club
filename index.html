@@ -55,6 +55,9 @@ button.farm-link:hover:not(:disabled){background:#0d9488}
 /* 生态商城入口（与生态农场同款：同源子页跳转 ./mall/） */
 button.mall-link{background:#b45309;font-size:11px;padding:4px 8px;border-radius:5px}
 button.mall-link:hover:not(:disabled){background:#d97706}
+/* 联盟生态入口（同源子页跳转 ./slg/） */
+button.slg-link{background:#4d7c0f;font-size:11px;padding:4px 8px;border-radius:5px}
+button.slg-link:hover:not(:disabled){background:#65a30d}
 /* === Tabs === */
 .tab-nav{display:flex;gap:4px;margin:12px 0 8px}
 .tab-btn{flex:1;padding:9px 0;text-align:center;background:#1a2233;color:#94a3b8;border:none;border-radius:6px;font-size:13px;font-weight:500;cursor:pointer;transition:all .15s}
@@ -104,6 +107,7 @@ button.mall-link:hover:not(:disabled){background:#d97706}
 <div class="header-right">
   <button class="farm-link" onclick="openFarm()" aria-label="生态农场" title="生态农场 · 链上农场游戏">生态农场</button>
   <button class="mall-link" onclick="openMall()" data-i18n="entryMall" aria-label="生态商城" title="生态商城 · 链上商城（加密收货信息）">生态商城</button>
+  <button class="slg-link" onclick="openSlg()" data-i18n="entrySlg" aria-label="联盟生态" title="联盟生态 · SLG 质押">联盟生态</button>
   <span class="conn-dot" id="connDot" title="已连接"></span>
   <select id="langSel" onchange="onLangChange()" aria-label="切换语言"><option value="zh">中文</option><option value="en">English</option><option value="hi">हिन्दी</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="pt">Português</option></select>
   <button class="dc" onclick="disconnect()" aria-label="断开钱包" title="断开钱包">✕</button>
@@ -788,6 +792,10 @@ const T = {
 // 只用于顶部入口按钮（data-i18n="entryMall"），与生态农场按钮并列。
 const MALL_ENTRY = {zh:'生态商城',en:'Eco Mall',hi:'इको मॉल',ja:'エコモール',ko:'에코몰',es:'Eco Mall',fr:'Eco Mall',de:'Eco Mall',pt:'Eco Mall'};
 Object.keys(MALL_ENTRY).forEach(function(l){ if (T[l]) T[l].entryMall = MALL_ENTRY[l]; });
+// 联盟生态入口按钮文案（同款小字典）
+const SLG_ENTRY = {zh:'联盟生态',en:'Alliance',hi:'अलायंस',ja:'アライアンス',ko:'얼라이언스',es:'Alianza',fr:'Alliance',de:'Allianz',pt:'Aliança'};
+Object.keys(SLG_ENTRY).forEach(function(l){ if (T[l]) T[l].entrySlg = SLG_ENTRY[l]; });
+
 const LANG_NAMES = {zh:'中文',en:'English',hi:'हिन्दी',ja:'日本語',ko:'한국어',es:'Español',fr:'Français',de:'Deutsch',pt:'Português'};
 const LEVELS = {
   zh:['Lv0','Lv1','Lv2','Lv3','Lv4','Lv5','Lv6','Lv7','Lv8','Lv9'],
@@ -1274,7 +1282,7 @@ async function verifySWHash() {
 }
 
 // ⚠️ 每次改动 sw.js 都要 bump 这个版本串，否则浏览器可能沿用旧 SW 缓存。
-const SW_REGISTER_URL = 'sw.js?v=BNIX-20261107-3';
+const SW_REGISTER_URL = 'sw.js?v=BNIX-20261130-2';
 
 async function registerSecureSW() {
   if (!('serviceWorker' in navigator)) return false;
@@ -3030,6 +3038,16 @@ function openFarm() {
 function openMall() {
   try { _stopPolling(); } catch (_) {}
   location.href = './mall/';
+}
+
+// ==================== 联盟生态入口（与生态农场/商城同款：同源子页跳转） ====================
+/** 跳转到 ./slg/（联盟生态 · SLG 质押，独立静态站点）。
+ *  ⚠️ 避坑: 与主站同源且同处根 SW 作用域，sw.js 的 HTML 哈希钉只作用于主文档
+ *    （/、/index.html、/mainindex.html），所以 ./slg/index.html 不会被判篡改。
+ *  ⚠️ 避坑: 子站不要再注册第二个 Service Worker，否则与根 SW 作用域冲突。 */
+function openSlg() {
+  try { _stopPolling(); } catch (_) {}
+  location.href = './slg/';
 }
 
 
