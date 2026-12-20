@@ -1329,6 +1329,20 @@
     return (amountWei * store.prices.bnb) / 10n ** 18n;
   }
 
+  // 续押：订单已到期且未达出局线，只能用一笔新质押释放旧单。
+  function isRenewal() {
+    return !!(
+      store.order && store.order.active &&
+      store.user && store.user.mature && !store.user.canExit
+    );
+  }
+
+  // 续押硬性条件：钱包 SLG 余额必须不低于当前已质押数量。
+  function renewalHoldOk() {
+    if (!isRenewal()) return true;
+    return store.user.slgBalance >= store.order.depositSLG;
+  }
+
   function renderStake() {
     if (store.pool) {
       setText("hpRound", durationText(store.pool.roundDuration));
@@ -1396,11 +1410,14 @@
 
     const stakeReady =
       !acc ||
-      (!readFailed && (!active || mature) && !(store.pool && store.pool.paused) && !canExit);
+      (!readFailed && (!active || mature) && !(store.pool && store.pool.paused) && !canExit && renewalHoldOk());
     const btnStake = $("btnStake");
     if (btnStake) {
       btnStake.textContent = "质押（SLG）";
       btnStake.disabled = store.busy || !stakeReady;
+      btnStake.title = isRenewal() && !renewalHoldOk()
+        ? "钱包 SLG 余额不足：续押需持有不低于已质押的 " + fmtUnits(order.depositSLG, slgDec, 4) + " SLG"
+        : "";
     }
 
       const exitReady = !!acc && active && canExit;
@@ -1568,16 +1585,26 @@
     const rateHint = $("usdRateHint");
     if (rateHint) rateHint.textContent = p.slg ? "1 SLG ≈ " + tokenPriceText() : "价格读取中…";
 
+    const hints = [];
     if (p.slg && pool && pool.minStake && pool.maxStake) {
       const minSlg = (pool.minStake * PRICE_UNIT) / p.slg;
       const maxSlg = (pool.maxStake * PRICE_UNIT) / p.slg;
-      setText(
-        "stakeHint",
+      hints.push(
         "入金区间 " + usd(pool.minStake) + " – " + usd(pool.maxStake) +
           " · 约 " + compact(Number(U.formatUnits(minSlg, store.decimals.slg))) +
           " – " + compact(Number(U.formatUnits(maxSlg, store.decimals.slg))) + " SLG"
       );
     }
+    if (isRenewal()) {
+      const need = store.order.depositSLG;
+      const held = store.user.slgBalance || 0n;
+      hints.push(
+        "续押需钱包持有 ≥ " + fmtUnits(need, store.decimals.slg, 4) + " SLG（当前 " +
+          fmtUnits(held, store.decimals.slg, 4) + "）" +
+          (held < need ? "，余额不足禁止续押" : "")
+      );
+    }
+    if (hints.length) setText("stakeHint", hints.join(" · "));
   }
 
 
@@ -1798,6 +1825,22 @@
       if (!mature) {
         const dur = store.pool ? store.pool.roundDuration : 0;
         toast("warn", "本轮尚未到期", "剩余 " + countdown(order.roundStart + dur - nowSeconds()));
+        return;
+      }
+      // 续押强制门槛：钱包 SLG 余额必须 ≥ 已质押数量；此检查不随移动端跳过。
+      const heldSLG = store.user ? (store.user.slgBalance || 0n) : null;
+      if (heldSLG === null) {
+        toast("error", "无法校验余额", "读取 SLG 余额失败，暂不允许续押，请刷新后重试。", 9000);
+        return;
+      }
+      if (heldSLG < order.depositSLG) {
+        toast(
+          "error",
+          "余额不足，禁止续押",
+          "续押要求钱包 SLG 余额不低于已质押的 " + fmtUnits(order.depositSLG, store.decimals.slg, 4) +
+            " SLG，当前持有 " + fmtUnits(heldSLG, store.decimals.slg, 4) + " SLG。",
+          10000
+        );
         return;
       }
       if (amount < order.depositSLG) {
